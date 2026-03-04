@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Game Berpikir - Kelas 5 SD</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+        }
+        .card-back {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            background: #f0f;
+            position: absolute;
+            animation: confetti-fall 3s linear forwards;
+        }
+        @keyframes confetti-fall {
+            to {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+        .celebration-popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            z-index: 1000;
+            animation: popup 0.5s ease-out forwards;
+        }
+        @keyframes popup {
+            0% {
+                transform: translate(-50%, -50%) scale(0) rotate(-180deg);
+            }
+            70% {
+                transform: translate(-50%, -50%) scale(1.1) rotate(10deg);
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(1) rotate(0deg);
+            }
+        }
+        .bounce {
+            animation: bounce 1s infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+        .shake {
+            animation: shake 0.5s;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+        .float {
+            animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-purple-400 via-pink-400 to-blue-400 min-h-screen">
+    <div id="app" class="p-4 md:p-8"></div>
+    <div id="confetti-container"></div>
+
+    <script>
+        // State Management
+        let state = {
+            screen: 'menu',
+            score: 0,
+            level: 1,
+            memoryCards: [],
+            flippedCards: [],
+            matchedCards: [],
+            moves: 0,
+            pattern: [],
+            userPattern: [],
+            showPattern: false,
+            patternActive: false,
+            mathQuestion: null,
+            mathAnswer: '',
+            mathFeedback: '',
+            showCelebration: false
+        };
+
+        const celebrationMessages = [
+            "🎉 LUAR BIASA! Kamu Hebat!",
+            "⭐ SEMPURNA! Kamu Juara!",
+            "🏆 AMAZING! Kamu Pintar Sekali!",
+            "🌟 BRAVO! Kerja Bagus!",
+            "🎊 FANTASTIS! Kamu Memang Jago!",
+            "💯 EXCELLENT! Kamu Sangat Cerdas!"
+        ];
+
+        function showCelebration(message) {
+            state.showCelebration = true;
+            createConfetti();
+            playSound();
+            
+            const popup = document.createElement('div');
+            popup.className = 'celebration-popup';
+            popup.innerHTML = `
+                <div class="bg-white rounded-3xl shadow-2xl p-8 text-center max-w-md">
+                    <div class="text-8xl mb-4 bounce">🎺</div>
+                    <div class="text-6xl mb-4">🎉✨🎊</div>
+                    <h2 class="text-4xl font-bold text-purple-600 mb-4">${message}</h2>
+                    <div class="text-6xl mb-4 float">🏆</div>
+                    <p class="text-2xl text-green-600 font-bold mb-4">SELAMAT!</p>
+                    <p class="text-xl text-gray-700 mb-6">Skor kamu: ${state.score} 🌟</p>
+                    <button onclick="closeCelebration()" class="bg-gradient-to-r from-purple-500 to-pink-500 text-white px-8 py-4 rounded-xl text-xl font-bold hover:scale-105 transition transform">
+                        Main Lagi! 🎮
+                    </button>
+                </div>
+            `;
+            document.body.appendChild(popup);
+            
+            setTimeout(() => {
+                popup.remove();
+                state.showCelebration = false;
+            }, 5000);
+        }
+
+        function createConfetti() {
+            const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff'];
+            const container = document.getElementById('confetti-container');
+            
+            for (let i = 0; i < 100; i++) {
+                setTimeout(() => {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti';
+                    confetti.style.left = Math.random() * 100 + '%';
+                    confetti.style.top = '-10px';
+                    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    confetti.style.animationDelay = Math.random() * 0.5 + 's';
+                    container.appendChild(confetti);
+                    
+                    setTimeout(() => confetti.remove(), 3000);
+                }, i * 30);
+            }
+        }
+
+        function playSound() {
+            // Simulasi suara dengan console (browser tidak bisa play sound tanpa user interaction)
+            console.log('🎺 Terompet berbunyi! 🎉');
+        }
+
+        function closeCelebration() {
+            const popup = document.querySelector('.celebration-popup');
+            if (popup) popup.remove();
+            state.showCelebration = false;
+        }
+
+        function getRandomCelebrationMessage() {
+            return celebrationMessages[Math.floor(Math.random() * celebrationMessages.length)];
+        }
+
+        // Render Functions
+        function render() {
+            const app = document.getElementById('app');
+            
+            if (state.screen === 'menu') {
+                app.innerHTML = renderMenu();
+            } else if (state.screen === 'memory') {
+                app.innerHTML = renderMemoryGame();
+            } else if (state.screen === 'pattern') {
+                app.innerHTML = renderPatternGame();
+            } else if (state.screen === 'math') {
+                app.innerHTML = renderMathGame();
+            }
+            
+            attachEventListeners();
+        }
+
+        function renderMenu() {
+            return `
+                <div class="max-w-4xl mx-auto">
+                    <div class="bg-white rounded-3xl shadow-2xl p-8 text-center">
+                        <div class="text-6xl mb-4">✨</div>
+                        <h1 class="text-4xl font-bold text-purple-600 mb-2">Game Berpikir</h1>
+                        <p class="text-gray-600 mb-8">Pilih permainan untuk melatih otakmu!</p>
+                        
+                        <div class="flex items-center justify-center gap-4 mb-8">
+                            <span class="text-4xl">🏆</span>
+                            <span class="text-2xl font-bold text-purple-600">Skor: ${state.score}</span>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <button onclick="startMemoryGame()" class="bg-gradient-to-br from-pink-500 to-purple-500 text-white p-8 rounded-2xl hover:scale-105 transition transform shadow-lg">
+                                <div class="text-5xl mb-4">🧠</div>
+                                <h3 class="text-xl font-bold mb-2">Ingat Kartu</h3>
+                                <p class="text-sm">Cari pasangan kartu yang sama</p>
+                            </button>
+                            
+                            <button onclick="goToPattern()" class="bg-gradient-to-br from-blue-500 to-cyan-500 text-white p-8 rounded-2xl hover:scale-105 transition transform shadow-lg">
+                                <div class="text-5xl mb-4">🎨</div>
+                                <h3 class="text-xl font-bold mb-2">Pola Warna</h3>
+                                <p class="text-sm">Ingat dan ulangi pola warna</p>
+                            </button>
+                            
+                            <button onclick="startMathGame()" class="bg-gradient-to-br from-green-500 to-emerald-500 text-white p-8 rounded-2xl hover:scale-105 transition transform shadow-lg">
+                                <div class="text-5xl mb-4">🔢</div>
+                                <h3 class="text-xl font-bold mb-2">Matematika</h3>
+                                <p class="text-sm">Jawab soal matematika</p>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderMemoryGame() {
+            let cardsHtml = '';
+            state.memoryCards.forEach(card => {
+                const isFlipped = state.flippedCards.includes(card.id) || state.matchedCards.includes(card.id);
+                cardsHtml += `
+                    <button onclick="flipCard(${card.id})" 
+                        class="aspect-square rounded-xl text-4xl font-bold transition transform hover:scale-105 ${
+                            isFlipped 
+                                ? 'bg-white border-4 border-purple-500' 
+                                : 'card-back text-white'
+                        }">
+                        ${isFlipped ? card.emoji : '?'}
+                    </button>
+                `;
+            });
+
+            const isWin = state.matchedCards.length === state.memoryCards.length && state.memoryCards.length > 0;
+
+            return `
+                <div class="max-w-4xl mx-auto">
+                    <div class="bg-white rounded-3xl shadow-2xl p-8">
+                        <div class="flex justify-between items-center mb-6 flex-wrap gap-4">
+                            <button onclick="goToMenu()" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
+                                ← Kembali
+                            </button>
+                            <div class="text-xl font-bold text-purple-600">Skor: ${state.score} | Langkah: ${state.moves}</div>
+                            <button onclick="resetMemoryGame()" class="bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600">
+                                🔄 Reset
+                            </button>
+                        </div>
+                        
+                        <h2 class="text-3xl font-bold text-center text-purple-600 mb-6">🧠 Ingat Kartu</h2>
+                        
+                        <div class="grid grid-cols-4 gap-4">
+                            ${cardsHtml}
+                        </div>
+                        
+                        ${isWin ? '<div id="win-trigger"></div>' : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderPatternGame() {
+            let patternDisplay = '';
+            state.pattern.forEach((color, i) => {
+                const bgColor = color.replace('bg-', '');
+                const showColor = state.showPattern || i < state.userPattern.length;
+                const isCurrent = i === state.userPattern.length;
+                patternDisplay += `
+                    <div class="w-16 h-16 rounded-lg ${showColor ? color : 'bg-gray-300'} ${isCurrent ? 'ring-4 ring-yellow-400' : ''}"></div>
+                `;
+            });
+
+            const colorButtons = !state.showPattern && state.patternActive ? `
+                <div class="grid grid-cols-2 gap-4 max-w-md mx-auto">
+                    <button onclick="clickPatternColor('bg-red-500')" class="h-24 rounded-xl bg-red-500 hover:scale-105 transition transform shadow-lg"></button>
+                    <button onclick="clickPatternColor('bg-blue-500')" class="h-24 rounded-xl bg-blue-500 hover:scale-105 transition transform shadow-lg"></button>
+                    <button onclick="clickPatternColor('bg-green-500')" class="h-24 rounded-xl bg-green-500 hover:scale-105 transition transform shadow-lg"></button>
+                    <button onclick="clickPatternColor('bg-yellow-500')" class="h-24 rounded-xl bg-yellow-500 hover:scale-105 transition transform shadow-lg"></button>
+                </div>
+            ` : '';
+
+            return `
+                <div class="max-w-4xl mx-auto">
+                    <div class="bg-white rounded-3xl shadow-2xl p-8">
+                        <div class="flex justify-between items-center mb-6">
+                            <button onclick="goToMenu()" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
+                                ← Kembali
+                            </button>
+                            <div class="text-xl font-bold text-purple-600">Skor: ${state.score} | Level: ${state.level}</div>
+                        </div>
+                        
+                        <h2 class="text-3xl font-bold text-center text-purple-600 mb-6">🎨 Pola Warna</h2>
+                        
+                        ${!state.patternActive ? `
+                            <div class="text-center">
+                                <button onclick="startPatternRound()" class="bg-gradient-to-r from-blue-500 to-cyan-500 text-white px-8 py-4 rounded-xl text-xl font-bold hover:scale-105 transition transform">
+                                    Mulai Level ${state.level}
+                                </button>
+                            </div>
+                        ` : `
+                            <div class="mb-8">
+                                <p class="text-center text-lg mb-4">
+                                    ${state.showPattern ? '👀 Perhatikan pola ini!' : '🤔 Ulangi polanya!'}
+                                </p>
+                                <div class="flex justify-center gap-2 mb-8 flex-wrap">
+                                    ${patternDisplay}
+                                </div>
+                            </div>
+                            ${colorButtons}
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderMathGame() {
+            return `
+                <div class="max-w-4xl mx-auto">
+                    <div class="bg-white rounded-3xl shadow-2xl p-8">
+                        <div class="flex justify-between items-center mb-6">
+                            <button onclick="goToMenu()" class="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600">
+                                ← Kembali
+                            </button>
+                            <div class="text-xl font-bold text-purple-600">Skor: ${state.score}</div>
+                        </div>
+                        
+                        <h2 class="text-3xl font-bold text-center text-purple-600 mb-8">🔢 Matematika Cepat</h2>
+                        
+                        ${state.mathQuestion ? `
+                            <div class="max-w-md mx-auto">
+                                <div class="bg-gradient-to-br from-green-400 to-emerald-500 rounded-2xl p-8 text-white text-center mb-6">
+                                    <p class="text-6xl font-bold mb-4">
+                                        ${state.mathQuestion.num1} ${state.mathQuestion.operator} ${state.mathQuestion.num2} = ?
+                                    </p>
+                                </div>
+                                
+                                <input type="number" id="mathInput" value="${state.mathAnswer}" 
+                                    onkeypress="if(event.key==='Enter') checkMath()"
+                                    placeholder="Ketik jawabanmu"
+                                    class="w-full text-3xl text-center border-4 border-purple-500 rounded-xl p-4 mb-4 font-bold" 
+                                    autofocus>
+                                
+                                <button onclick="checkMath()" class="w-full bg-gradient-to-r from-purple-500 to-pink-500 text-white py-4 rounded-xl text-xl font-bold hover:scale-105 transition transform">
+                                    Cek Jawaban
+                                </button>
+                                
+                                ${state.mathFeedback ? `
+                                    <div class="mt-4 text-center text-2xl font-bold ${state.mathFeedback.includes('Benar') ? 'text-green-600' : 'text-red-600'}">
+                                        ${state.mathFeedback}
+                                    </div>
+                                ` : ''}
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        // Game Logic Functions
+        function goToMenu() {
+            state.screen = 'menu';
+            render();
+        }
+
+        function startMemoryGame() {
+            state.screen = 'memory';
+            const emojis = ['🎮', '⚽', '🎨', '📚', '🎵', '🌟', '🚀', '🎯'];
+            const cards = [...emojis, ...emojis]
+                .sort(() => Math.random() - 0.5)
+                .map((emoji, index) => ({ id: index, emoji }));
+            state.memoryCards = cards;
+            state.flippedCards = [];
+            state.matchedCards = [];
+            state.moves = 0;
+            render();
+        }
+
+        function resetMemoryGame() {
+            startMemoryGame();
+        }
+
+        function flipCard(id) {
+            if (state.flippedCards.length === 2 || state.flippedCards.includes(id) || state.matchedCards.includes(id)) return;
+            
+            state.flippedCards.push(id);
+            render();
+            
+            if (state.flippedCards.length === 2) {
+                state.moves++;
+                const [first, second] = state.flippedCards;
+                const firstCard = state.memoryCards.find(c => c.id === first);
+                const secondCard = state.memoryCards.find(c => c.id === second);
+                
+                if (firstCard.emoji === secondCard.emoji) {
+                    state.matchedCards.push(first, second);
+                    state.score += 10;
+                    state.flippedCards = [];
+                    render();
+                    
+                    // Check if game is won
+                    if (state.matchedCards.length === state.memoryCards.length) {
+                        setTimeout(() => {
+                            showCelebration(getRandomCelebrationMessage());
+                        }, 500);
+                    }
+                } else {
+                    setTimeout(() => {
+                        state.flippedCards = [];
+                        render();
+                    }, 1000);
+                }
+            }
+        }
+
+        function goToPattern() {
+            state.screen = 'pattern';
+            state.patternActive = false;
+            render();
+        }
+
+        function startPatternRound() {
+            const colors = ['bg-red-500', 'bg-blue-500', 'bg-green-500', 'bg-yellow-500'];
+            const newPattern = Array(3 + state.level).fill(0).map(() => 
+                colors[Math.floor(Math.random() * colors.length)]
+            );
+            state.pattern = newPattern;
+            state.userPattern = [];
+            state.showPattern = true;
+            state.patternActive = true;
+            render();
+            
+            setTimeout(() => {
+                state.showPattern = false;
+                render();
+            }, 2000 + (state.level * 500));
+        }
+
+        function clickPatternColor(color) {
+            if (state.showPattern) return;
+            
+            state.userPattern.push(color);
+            
+            if (state.userPattern[state.userPattern.length - 1] !== state.pattern[state.userPattern.length - 1]) {
+                const wrongElement = document.querySelector('.bg-white.rounded-3xl');
+                wrongElement.classList.add('shake');
+                setTimeout(() => wrongElement.classList.remove('shake'), 500);
+                
+                setTimeout(() => {
+                    alert('❌ Salah! Coba lagi!');
+                    state.patternActive = false;
+                    render();
+                }, 600);
+                return;
+            }
+            
+            if (state.userPattern.length === state.pattern.length) {
+                state.score += 20;
+                state.level++;
+                state.patternActive = false;
+                render();
+                
+                setTimeout(() => {
+                    showCelebration(getRandomCelebrationMessage());
+                }, 300);
+                return;
+            }
+            
+            render();
+        }
+
+        function startMathGame() {
+            state.screen = 'math';
+            generateMathQuestion();
+            render();
+        }
+
+        function generateMathQuestion() {
+            const operators = ['+', '-', '×'];
+            const operator = operators[Math.floor(Math.random() * operators.length)];
+            let num1 = Math.floor(Math.random() * 20) + 1;
+            let num2 = Math.floor(Math.random() * 20) + 1;
+            
+            if (operator === '-' && num1 < num2) [num1, num2] = [num2, num1];
+            
+            let answer;
+            if (operator === '+') answer = num1 + num2;
+            else if (operator === '-') answer = num1 - num2;
+            else answer = num1 * num2;
+            
+            state.mathQuestion = { num1, num2, operator, answer };
+            state.mathAnswer = '';
+            state.mathFeedback = '';
+        }
+
+        function checkMath() {
+            const input = document.getElementById('mathInput');
+            const userAnswer = parseInt(input.value);
+            
+            if (userAnswer === state.mathQuestion.answer) {
+                state.mathFeedback = '✅ Benar!';
+                state.score += 15;
+                render();
+                
+                showCelebration(getRandomCelebrationMessage());
+                
+                setTimeout(() => {
+                    generateMathQuestion();
+                    render();
+                }, 2000);
+            } else {
+                state.mathFeedback = '❌ Salah, coba lagi!';
+                const container = document.querySelector('.max-w-md');
+                container.classList.add('shake');
+                setTimeout(() => container.classList.remove('shake'), 500);
+                render();
+            }
+        }
+
+        function attachEventListeners() {
+            const mathInput = document.getElementById('mathInput');
+            if (mathInput) {
+                mathInput.addEventListener('input', (e) => {
+                    state.mathAnswer = e.target.value;
+                });
+            }
+        }
+
+        // Initialize
+        render();
+    </script>
+</body>
+</html>
